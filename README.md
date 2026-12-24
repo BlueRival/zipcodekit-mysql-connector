@@ -1,17 +1,65 @@
-# MySQL connector for Zipcode Kit
+# @zipcodekit/mysql
 
-**Coming soon.** This package connects [Zipcode Kit](https://github.com/BlueRival/zipcodekit) to MySQL 8.0.26
-or newer.
+<img src="https://bluerival.com/oss/zipcodekit/_assets/_mascot/icon_center_300.png" alt="The zipcodekit homing pigeon" width="180" align="right">
 
-## Address
+[![Release](https://github.com/BlueRival/zipcodekit-mysql-connector/actions/workflows/release.yml/badge.svg)](https://github.com/BlueRival/zipcodekit-mysql-connector/actions/workflows/release.yml)
+[![codecov](https://codecov.io/gh/BlueRival/zipcodekit-mysql-connector/branch/main/graph/badge.svg)](https://codecov.io/gh/BlueRival/zipcodekit-mysql-connector)
+[![Quality Gate Status](https://sonarqube.us/api/project_badges/measure?project=BlueRival_zipcodekit-mysql-connector&metric=alert_status)](https://sonarqube.us/summary/new_code?id=BlueRival_zipcodekit-mysql-connector)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/BlueRival/zipcodekit-mysql-connector/badge)](https://scorecard.dev/viewer/?uri=github.com/BlueRival/zipcodekit-mysql-connector)
+[![Socket Badge](https://badge.socket.dev/npm/package/@zipcodekit/mysql)](https://badge.socket.dev/npm/package/@zipcodekit/mysql)
 
-`ZIPCODEKIT_URL` is the address of the database: `mysql://user:password@host:3306/database?ssl={}`. The `?ssl={}` at its
-end encrypts the connection and checks the certificate of the server. MySQL needs it for the first login of a user
-with its default kind of password.
+**Zipcode Kit loads US ZIP codes into MySQL and keeps the old data live until the new data is ready.**
+
+[Documentation](https://bluerival.com/oss/zipcodekit/mysql) &middot; [Change log](https://github.com/BlueRival/zipcodekit-mysql-connector/blob/main/CHANGELOG.md)
+
+With the MySQL connector for [Zipcode Kit](https://github.com/BlueRival/zipcodekit), your app can look up ZIP codes
+in the database you already use. You need MySQL 8.0.26 or newer. MariaDB doesn't work with Zipcode Kit.
+
+- **Locations.** You get the longitude and latitude of each ZIP code.
+- **Counties.** You get every county each ZIP code covers.
+- **Boundaries.** You can load the shapes of the ZIP code areas to find which one contains a point.
+- **Updates.** Your views and foreign keys keep working after each load.
+
+<br clear="right">
+
+## Install
+
+```sh
+npm install zipcodekit @zipcodekit/mysql
+```
+
+Zipcode Kit needs Node.js 26 or newer.
+
+The `@zipcodekit/mysql` package comes with the `mysql2` driver. The connector has no command of its own.
+The `zipcodekit` command loads it when you use `--to mysql`.
+
+The first two numbers of the connector's version must match those of `zipcodekit`. For example, use
+`@zipcodekit/mysql` `0.1.x` with `zipcodekit` `0.1.x`.
+
+## Quick start
+
+```sh
+ZIPCODEKIT_URL='mysql://user:password@localhost:3306/mydatabase?ssl={}' npx zipcodekit load --to mysql
+# You now have the location of each ZIP code and the states and counties it covers.
+```
+
+Use the address of your MySQL database for `ZIPCODEKIT_URL`. The `?ssl={}` at the end encrypts the connection
+and checks the server's certificate. MySQL needs an encrypted connection the first time a user logs in with
+MySQL's default kind of password.
+
+By default, Zipcode Kit loads `points`, `states` and `counties`. You can run the first three queries below
+with those parts.
+
+To find which ZIP code contains a point, add `--include points,states,counties,boundaries` to the load command.
+The boundaries are a 326 MB download.
+
+To see the table changes before you load the data, set `ZIPCODEKIT_URL` and run `npx zipcodekit plan --to mysql`.
+The `plan` command prints what `load` would run to make or update the tables. It changes nothing.
 
 ## Tables
 
-The tables are in the database that the address names. Areas are in square meters.
+Zipcode Kit puts its tables in the database named in `ZIPCODEKIT_URL`. Each table name starts with `zipcodekit_`.
+Land and water areas are in square meters.
 
 | Table                   | One row for                      | Columns                                                                  |
 | ----------------------- | -------------------------------- | ------------------------------------------------------------------------ |
@@ -21,28 +69,36 @@ The tables are in the database that the address names. Areas are in square meter
 | `zipcodekit_boundaries` | each ZIP                         | `zip`, `boundary` (SRID 4326)                                            |
 | `zipcodekit_years`      | each table above                 | `part`, `year`: the year of its data                                     |
 
-A load updates the rows of these tables in one transaction and never replaces a table. Your own views and foreign
-keys that point at them keep working.
+Your app keeps reading the old data until the new data is complete. Then Zipcode Kit updates the rows of all
+the parts you loaded in one transaction. The tables stay in place, so your views and foreign keys keep working.
+
+Zipcode Kit refuses a second load while one is running.
 
 ## Queries
 
-The names that start with a colon are the values you fill in. The `mysql2` driver takes them with
-`namedPlaceholders: true`.
+We run all four queries against a real MySQL server in the connector's tests.
 
-Look up a ZIP:
+The names that start with a colon stand for values you supply. With the `mysql2` driver, set
+`namedPlaceholders: true` when you open the connection.
+
+### Look up a ZIP code
 
 ```sql
 SELECT lon, lat FROM zipcodekit_points WHERE zip = :zip
 ```
 
-All ZIPs in a state, such as `CO`:
+### List every ZIP code in a state
+
+Use the two letters of the state, such as `CO`, for `:state`.
 
 ```sql
 SELECT zip FROM zipcodekit_states WHERE state = :state ORDER BY zip
 ```
 
-ZIPs near a point, the nearest first. The first condition lets MySQL use the index, and the second one keeps what is
-within the distance:
+### Find ZIP codes near a point, nearest first
+
+Give MySQL the longitude, latitude and distance in meters. The first condition lets MySQL use the index.
+The second keeps only the ZIP codes whose points fall within the distance you gave.
 
 ```sql
 SELECT zip
@@ -52,7 +108,9 @@ WHERE MBRContains(ST_Buffer(ST_SRID(POINT(:lon, :lat), 4326), :meters * 1.01), p
 ORDER BY ST_Distance_Sphere(point, ST_SRID(POINT(:lon, :lat), 4326))
 ```
 
-The ZIP that holds a point:
+### Find the ZIP code that contains a point
+
+You need the boundaries for this query.
 
 ```sql
 SELECT zip
@@ -60,6 +118,23 @@ FROM zipcodekit_boundaries
 WHERE ST_Intersects(boundary, ST_SRID(POINT(:lon, :lat), 4326))
 ```
 
+## Versions and Support
+
+| Version | Branch | What to expect                                      |
+| ------- | ------ | --------------------------------------------------- |
+| `0.x`   | `main` | A minor release may change how you use Zipcode Kit. |
+
+## Contribute
+
+[CONTRIBUTING.md](https://github.com/BlueRival/zipcodekit-mysql-connector/blob/main/CONTRIBUTING.md)
+covers how to build and test the MySQL connector, how to open a pull request, who may merge it and how we
+release a change.
+
+## Security
+
+Report a vulnerability privately as described in
+[SECURITY.md](https://github.com/BlueRival/zipcodekit-mysql-connector/blob/main/SECURITY.md).
+
 ## License
 
-MIT
+MIT. See [LICENSE](https://github.com/BlueRival/zipcodekit-mysql-connector/blob/main/LICENSE).
