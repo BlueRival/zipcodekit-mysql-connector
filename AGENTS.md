@@ -24,6 +24,13 @@ https://github.com/BlueRival/zipcodekit, and its rules for pull requests hold he
 - Needs Docker for the tests. `ZIPCODEKIT_TEST_URL` names a running server in its place; the tests delete its data.
 - MySQL uses a spatial index only on tables with many rows that spread in two directions, so the index tests load 30,000.
 
+## Pull requests
+
+- An AI agent directed by an owner or a release manager approves its own finished work and internal work with the label
+  `release`, without asking anyone. It never approves, labels or merges a pull request from the public: that waits for an
+  owner.
+- Nobody bypasses a test. Only an owner approves skipping one, case by case.
+
 ## Checks
 
 `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run typecheck:package`, `npm test`,
