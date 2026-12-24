@@ -2,7 +2,7 @@
   "name": "@zipcodekit/mysql",
   "description": "Loads US ZIP codes with their points, states, counties and boundaries into MySQL. A connector for zipcodekit.",
   "author": "Anthony Hildoer <anthony@bluerival.com>",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/BlueRival/zipcodekit-mysql-connector.git"
