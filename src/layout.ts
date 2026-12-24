@@ -1,0 +1,85 @@
+// The tables, and how each version of them came to be. The version of a table is in its
+// comment, so one statement makes or changes a table and records that it did.
+//
+// A change of a table is a new statement at the end of its list, and it sets the comment of
+// its place in the list. A statement that is out never changes.
+
+import type { Part } from 'zipcodekit';
+
+const AREAS = 'land_m2 bigint NOT NULL, water_m2 bigint NOT NULL';
+
+export const live = (part: Part): string => `zipcodekit_${part}`;
+export const loading = (part: Part): string => `zipcodekit_loading_${part}`;
+
+/** The comment of a table of this version. */
+const comment = (layout: number): string =>
+  `COMMENT = 'zipcodekit layout ${String(layout)}'`;
+
+/** The version of a table is the number of its statements that ran. */
+export const STEPS: Readonly<Record<Part, readonly string[]>> = {
+  points: [
+    `CREATE TABLE ${live('points')} (zip char(5) PRIMARY KEY, lon double NOT NULL, lat double NOT NULL, ${AREAS}, point point NOT NULL SRID 4326, SPATIAL INDEX shape (point)) ${comment(1)}`,
+  ],
+  states: [
+    `CREATE TABLE ${live('states')} (zip char(5) NOT NULL, state char(2) NOT NULL, fips char(2) NOT NULL, name varchar(100) NOT NULL, ${AREAS}, PRIMARY KEY (zip, state), INDEX state (state, zip)) ${comment(1)}`,
+  ],
+  counties: [
+    `CREATE TABLE ${live('counties')} (zip char(5) NOT NULL, county char(5) NOT NULL, name varchar(100) NOT NULL, state char(2) NOT NULL, ${AREAS}, PRIMARY KEY (zip, county), INDEX county (county, zip)) ${comment(1)}`,
+  ],
+  boundaries: [
+    `CREATE TABLE ${live('boundaries')} (zip char(5) PRIMARY KEY, boundary multipolygon NOT NULL SRID 4326, SPATIAL INDEX shape (boundary)) ${comment(1)}`,
+  ],
+};
+
+/** Where the connector keeps the year of the data of each part. */
+export const YEARS = 'zipcodekit_years';
+export const CREATE_YEARS = `CREATE TABLE ${YEARS} (part varchar(20) PRIMARY KEY, year int NOT NULL) ${comment(1)}`;
+
+/** How the records of a part, as JSON, become rows, and which columns make a row unique. */
+interface Shape {
+  readonly key: readonly string[];
+  readonly columns: readonly string[];
+  /** The fields of a record. */
+  readonly record: string;
+  /** The value of each column, from a record r. */
+  readonly values: string;
+  /** Whether the table has a spatial index, which a loading table does without. */
+  readonly spatial: boolean;
+}
+
+const AREA_FIELDS =
+  "land_m2 bigint PATH '$.landM2', water_m2 bigint PATH '$.waterM2'";
+const AREA_COLUMNS = ['land_m2', 'water_m2'];
+
+export const SHAPES: Readonly<Record<Part, Shape>> = {
+  points: {
+    key: ['zip'],
+    columns: ['zip', 'lon', 'lat', ...AREA_COLUMNS, 'point'],
+    record: `zip char(5) PATH '$.zip', lon double PATH '$.lon', lat double PATH '$.lat', ${AREA_FIELDS}`,
+    values:
+      'r.zip, r.lon, r.lat, r.land_m2, r.water_m2, ST_SRID(POINT(r.lon, r.lat), 4326)',
+    spatial: true,
+  },
+  states: {
+    key: ['zip', 'state'],
+    columns: ['zip', 'state', 'fips', 'name', ...AREA_COLUMNS],
+    record: `zip char(5) PATH '$.zip', state char(2) PATH '$.state', fips char(2) PATH '$.fips', name varchar(100) PATH '$.name', ${AREA_FIELDS}`,
+    values: 'r.zip, r.state, r.fips, r.name, r.land_m2, r.water_m2',
+    spatial: false,
+  },
+  counties: {
+    key: ['zip', 'county'],
+    columns: ['zip', 'county', 'name', 'state', ...AREA_COLUMNS],
+    record: `zip char(5) PATH '$.zip', county char(5) PATH '$.county', name varchar(100) PATH '$.name', state char(2) PATH '$.state', ${AREA_FIELDS}`,
+    values: 'r.zip, r.county, r.name, r.state, r.land_m2, r.water_m2',
+    spatial: false,
+  },
+  boundaries: {
+    key: ['zip'],
+    columns: ['zip', 'boundary'],
+    record: "zip char(5) PATH '$.zip', geometry json PATH '$.geometry'",
+    // 1: the coordinates are in the order of GeoJSON, longitude first.
+    values: 'r.zip, ST_GeomFromGeoJSON(r.geometry, 1, 4326)',
+    spatial: true,
+  },
+};
