@@ -1,0 +1,28 @@
+{
+  "name": "@zipcodekit/mysql",
+  "description": "MySQL connector for Zipcode Kit. Coming soon.",
+  "author": "Anthony Hildoer <anthony@bluerival.com>",
+  "version": "0.0.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BlueRival/zipcodekit-mysql-connector.git"
+  },
+  "homepage": "https://github.com/BlueRival/zipcodekit-mysql-connector#readme",
+  "bugs": {
+    "url": "https://github.com/BlueRival/zipcodekit-mysql-connector/issues"
+  },
+  "keywords": [
+    "zipcodekit",
+    "zip code",
+    "postal code",
+    "mysql"
+  ],
+  "files": [
+    "LICENSE",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT"
+}
