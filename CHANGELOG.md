@@ -1,5 +1,11 @@
 # Change log
 
+## 0.2.0 - 2026-12-25
+
+- Added: `--database` and `--tables` choose the database and the names of the tables.
+- Changed: The connector needs zipcodekit 0.2.
+- Internal: CI tests the oldest and the latest release of each supported Node.js line.
+
 ## 0.1.4 - 2026-12-25
 
 - Fixed: the package installs and runs on Node.js 22 and 24, not only on 26.
