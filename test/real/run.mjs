@@ -59,7 +59,7 @@ try {
   const url = `mysql://root:zipcodekit@${docker('port', id, '3306')}/zips?ssl={"rejectUnauthorized":false}`;
   const planned = await planWhenReady(url);
   assert.equal(planned.error, '');
-  assert.match(planned.out, /^CREATE TABLE zipcodekit_points /mu);
+  assert.match(planned.out, /^CREATE TABLE `zipcodekit_points` /mu);
   console.log('zipcodekit plan finds the installed connector');
 
   const connector = await connect(url);

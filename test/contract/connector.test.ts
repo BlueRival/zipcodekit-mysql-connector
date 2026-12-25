@@ -181,6 +181,67 @@ describe('a load', () => {
   });
 });
 
+describe('the destination', () => {
+  it('is another database, and names that need quotes', async () => {
+    await sql(
+      'DROP DATABASE IF EXISTS `other-zips`; CREATE DATABASE `other-zips`',
+    );
+    const connector = await target.connect({
+      database: 'other-zips',
+      tables: { points: 'order', states: 'my-states' },
+    });
+    try {
+      await connector.prepare(['points', 'states']);
+      const started = await connector.begin({ year: 2030, parts: ['points'] });
+      await started.write(points('00001'));
+      await started.commit();
+      assert.deepEqual(await connector.live(), { points: 2030 });
+      assert.deepEqual(await zips('SELECT zip FROM `other-zips`.`order`'), [
+        '00001',
+      ]);
+    } finally {
+      await connector.close();
+      await sql('DROP DATABASE `other-zips`');
+    }
+  });
+
+  it('is refused when it has a schema, or a database that is not there', async () => {
+    await assert.rejects(
+      target.connect({ schema: 'geo' }),
+      hasCode('not_supported'),
+    );
+    await assert.rejects(
+      target.connect({ database: 'nowhere' }),
+      hasCode('denied'),
+    );
+  });
+
+  it('works in a database that version 0.1 has made', async () => {
+    await sql(
+      "CREATE TABLE zipcodekit_years (part varchar(20) PRIMARY KEY, year int NOT NULL) COMMENT = 'zipcodekit layout 1'; INSERT INTO zipcodekit_years VALUES ('points', 2026)",
+    );
+    const connector = await target.connect({
+      tables: { counties: 'a_name_that_is_longer_than_twenty' },
+    });
+    try {
+      assert.deepEqual(await connector.live(), { points: 2026 });
+      await connector.prepare(['counties']);
+      const started = await connector.begin({
+        year: 2030,
+        parts: ['counties'],
+      });
+      await started.commit();
+      assert.deepEqual(await connector.live(), {
+        points: 2026,
+        counties: 2030,
+      });
+    } finally {
+      await connector.close();
+      await sql('DROP TABLE IF EXISTS a_name_that_is_longer_than_twenty');
+    }
+  });
+});
+
 describe('connect', () => {
   it('says that no server answers, and never prints the address', async () => {
     await assert.rejects(
