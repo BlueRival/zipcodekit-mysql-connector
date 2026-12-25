@@ -26,11 +26,11 @@ const UNREACHABLE = [
 ] as const;
 const DENIED = [
   'denied',
-  'MySQL refuses the user, the password or the database in ZIPCODEKIT_URL.',
+  'MySQL refuses the user, the password or the database. Look at ZIPCODEKIT_URL and --database.',
 ] as const;
 const NO_DATABASE = [
   'denied',
-  'The address in ZIPCODEKIT_URL names no database. It looks like mysql://user:password@host/database.',
+  'The address in ZIPCODEKIT_URL names no database. Name it with --database, or in the address: mysql://user:password@host/database.',
 ] as const;
 const NOT_ENCRYPTED = [
   'denied',
@@ -69,7 +69,7 @@ const MEANINGS: Readonly<
   ER_SP_DOES_NOT_EXIST: NOT_SUPPORTED,
   ER_TABLE_EXISTS_ERROR: [
     'name_taken',
-    'The database has a table whose name starts with zipcodekit_ that this tool did not make. Rename it.',
+    'A table that this load needs is there already, and this tool did not make it for this part. Rename it, or choose another name with --tables.',
   ],
   ER_ROW_IS_REFERENCED_2: [
     'in_use',
@@ -86,8 +86,10 @@ function explain(error: Error): Error {
   return meaning === undefined ? error : new ConnectorError(...meaning, error);
 }
 
-async function connectTo(url: string): Promise<Connection> {
-  const connection = await createConnection({ uri: url }).catch(
+async function connectTo(url: string, name?: string): Promise<Connection> {
+  // The name goes before the one in the address.
+  const options = name === undefined ? {} : { database: name };
+  const connection = await createConnection({ uri: url, ...options }).catch(
     (caught: Error) => {
       throw explain(caught);
     },
@@ -119,9 +121,12 @@ async function inTransaction(
   }
 }
 
-/** Connects to the database at the address. */
-export async function openDatabase(url: string): Promise<Database> {
-  const connection = await connectTo(url);
+/** Connects to the database at the address, or to the one with this name there. */
+export async function openDatabase(
+  url: string,
+  name?: string,
+): Promise<Database> {
+  const connection = await connectTo(url, name);
   const query: Query = async (sql, values = []) => {
     const [result] = await connection
       .query(sql, [...values])

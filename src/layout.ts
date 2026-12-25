@@ -5,35 +5,47 @@
 // its place in the list. A statement that is out never changes.
 
 import type { Part } from 'zipcodekit';
+import type { Names } from './names.ts';
 
 const AREAS = 'land_m2 bigint NOT NULL, water_m2 bigint NOT NULL';
 
-export const live = (part: Part): string => `zipcodekit_${part}`;
+/**
+ * The table that a load fills. A person cannot choose a name that starts like this, so it is
+ * never the table of anyone.
+ */
 export const loading = (part: Part): string => `zipcodekit_loading_${part}`;
 
-/** The comment of a table of this version. */
-const comment = (layout: number): string =>
-  `COMMENT = 'zipcodekit layout ${String(layout)}'`;
-
-/** The version of a table is the number of its statements that ran. */
-export const STEPS: Readonly<Record<Part, readonly string[]>> = {
-  points: [
-    `CREATE TABLE ${live('points')} (zip char(5) PRIMARY KEY, lon double NOT NULL, lat double NOT NULL, ${AREAS}, point point NOT NULL SRID 4326, SPATIAL INDEX shape (point)) ${comment(1)}`,
-  ],
-  states: [
-    `CREATE TABLE ${live('states')} (zip char(5) NOT NULL, state char(2) NOT NULL, fips char(2) NOT NULL, name varchar(100) NOT NULL, ${AREAS}, PRIMARY KEY (zip, state), INDEX state (state, zip)) ${comment(1)}`,
-  ],
-  counties: [
-    `CREATE TABLE ${live('counties')} (zip char(5) NOT NULL, county char(5) NOT NULL, name varchar(100) NOT NULL, state char(2) NOT NULL, ${AREAS}, PRIMARY KEY (zip, county), INDEX county (county, zip)) ${comment(1)}`,
-  ],
-  boundaries: [
-    `CREATE TABLE ${live('boundaries')} (zip char(5) PRIMARY KEY, boundary multipolygon NOT NULL SRID 4326, SPATIAL INDEX shape (boundary)) ${comment(1)}`,
-  ],
-};
+/** The statements of each table. The version of a table is the number of those that ran. */
+export function stepsOf({
+  live,
+  comment,
+}: Names): Readonly<Record<Part, readonly string[]>> {
+  const made = (part: Part, layout: number): string =>
+    `COMMENT = '${comment(part)}${String(layout)}'`;
+  return {
+    points: [
+      `CREATE TABLE ${live('points')} (zip char(5) PRIMARY KEY, lon double NOT NULL, lat double NOT NULL, ${AREAS}, point point NOT NULL SRID 4326, SPATIAL INDEX shape (point)) ${made('points', 1)}`,
+    ],
+    states: [
+      `CREATE TABLE ${live('states')} (zip char(5) NOT NULL, state char(2) NOT NULL, fips char(2) NOT NULL, name varchar(100) NOT NULL, ${AREAS}, PRIMARY KEY (zip, state), INDEX state (state, zip)) ${made('states', 1)}`,
+    ],
+    counties: [
+      `CREATE TABLE ${live('counties')} (zip char(5) NOT NULL, county char(5) NOT NULL, name varchar(100) NOT NULL, state char(2) NOT NULL, ${AREAS}, PRIMARY KEY (zip, county), INDEX county (county, zip)) ${made('counties', 1)}`,
+    ],
+    boundaries: [
+      `CREATE TABLE ${live('boundaries')} (zip char(5) PRIMARY KEY, boundary multipolygon NOT NULL SRID 4326, SPATIAL INDEX shape (boundary)) ${made('boundaries', 1)}`,
+    ],
+  };
+}
 
 /** Where the connector keeps the year of the data of each part. */
 export const YEARS = 'zipcodekit_years';
-export const CREATE_YEARS = `CREATE TABLE ${YEARS} (part varchar(20) PRIMARY KEY, year int NOT NULL) ${comment(1)}`;
+export const YEARS_COMMENT = 'zipcodekit layout ';
+export const YEARS_STEPS = [
+  `CREATE TABLE ${YEARS} (part varchar(20) PRIMARY KEY, year int NOT NULL) COMMENT = '${YEARS_COMMENT}1'`,
+  // A part with a name that a person chose: points=zip_points.
+  `ALTER TABLE ${YEARS} MODIFY part varchar(100) NOT NULL, COMMENT = '${YEARS_COMMENT}2'`,
+];
 
 /** How the records of a part, as JSON, become rows, and which columns make a row unique. */
 interface Shape {
