@@ -28,7 +28,7 @@ in the database you already use. You need MySQL 8.0.26 or newer. MariaDB doesn't
 npm install zipcodekit @zipcodekit/mysql
 ```
 
-Zipcode Kit needs Node.js 26 or newer.
+Zipcode Kit needs Node.js 22 or newer.
 
 The `@zipcodekit/mysql` package comes with the `mysql2` driver. The connector has no command of its own.
 The `zipcodekit` command loads it when you use `--to mysql`.
