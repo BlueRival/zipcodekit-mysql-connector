@@ -34,7 +34,7 @@ The `@zipcodekit/mysql` package comes with the `mysql2` driver. The connector ha
 The `zipcodekit` command loads it when you use `--to mysql`.
 
 The first two numbers of the connector's version must match those of `zipcodekit`. For example, use
-`@zipcodekit/mysql` `0.1.x` with `zipcodekit` `0.1.x`.
+`@zipcodekit/mysql` `0.2.x` with `zipcodekit` `0.2.x`.
 
 ## Quick start
 
@@ -58,7 +58,7 @@ The `plan` command prints what `load` would run to make or update the tables. It
 
 ## Tables
 
-Zipcode Kit puts its tables in the database named in `ZIPCODEKIT_URL`. Each table name starts with `zipcodekit_`.
+By default, Zipcode Kit uses the database named in `ZIPCODEKIT_URL`. The default table names start with `zipcodekit_`.
 Land and water areas are in square meters.
 
 | Table                   | One row for                      | Columns                                                                  |
@@ -74,7 +74,43 @@ the parts you loaded in one transaction. The tables stay in place, so your views
 
 Zipcode Kit refuses a second load while one is running.
 
+## Choose where the data goes
+
+Both `load` and `plan` let you choose the database and table names. Use `--database` to override the
+database name in `ZIPCODEKIT_URL`. The database must already exist.
+
+Use `--tables` to name the tables. For example, in your `maps` database, you can put the coordinates
+in `zip_points` and the states in `zip_states`.
+
+```sh
+export ZIPCODEKIT_URL='mysql://user:password@localhost:3306/mydatabase?ssl={}'
+npx zipcodekit load --to mysql --database maps \
+  --tables points=zip_points,states=zip_states
+```
+
+Each part you leave out of `--tables` keeps its default name. Here, the counties go into `zipcodekit_counties`.
+
+Separate the `part=name` pairs with commas. If you use `--include`, every part you name in `--tables`
+must also appear in `--include`.
+
+Database and table names can contain letters, digits, underscores and hyphens. Start each name with a
+letter or an underscore. Table names you choose can have up to 48 characters and can't start with `zipcodekit`.
+
+Zipcode Kit records the year of each part in `zipcodekit_years`. It removes the temporary tables it fills
+during a load.
+
+If a table already exists and Zipcode Kit didn't create it for that part, the command stops and leaves
+the table alone.
+
+Use the same options for each update. If you choose new names, Zipcode Kit creates new tables in the
+same database. It leaves the old tables alone.
+
 ## Queries
+
+The queries below use the default names. Run them in the database you chose, using your table names.
+For example, replace `zipcodekit_points` with `zip_points`.
+
+Put backticks around any name that contains a hyphen, as in `` `zip-points` ``.
 
 We run all four queries against a real MySQL server in the connector's tests.
 
