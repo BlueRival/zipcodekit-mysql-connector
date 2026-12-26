@@ -2,6 +2,7 @@
 // MySQL.
 
 import assert from 'node:assert/strict';
+import { setTimeout } from 'node:timers/promises';
 import { beforeEach, describe, it } from 'vitest';
 import { z } from 'zod';
 import type { Batch, Connector, MultiPolygon } from 'zipcodekit';
@@ -166,6 +167,8 @@ describe('a load', () => {
         ),
       );
     await sql(`KILL ${String(id)}`);
+    // Until the connector has seen that its connection is gone.
+    await setTimeout(500);
     await assert.rejects(started.commit());
     assert.deepEqual(await zips(ALL), ['00001']);
     await load(points('00003'));

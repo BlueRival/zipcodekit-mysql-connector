@@ -1,5 +1,9 @@
 # Change log
 
+## 0.2.3 - 2026-12-26
+
+- Internal: A test no longer fails now and then.
+
 ## 0.2.2 - 2026-12-26
 
 - Changed: The README links an explanation of US ZIP codes.
