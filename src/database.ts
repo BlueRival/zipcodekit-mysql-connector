@@ -42,7 +42,7 @@ const NOT_ALLOWED = [
 ] as const;
 const NOT_SUPPORTED = [
   'not_supported',
-  'The server does not know a statement of this connector. It needs MySQL 8.0.26 or newer; MariaDB does not work.',
+  'The server does not know a statement of this connector. It needs MySQL 8.0.26 or newer; MariaDB has a connector of its own.',
 ] as const;
 
 const MEANINGS: Readonly<

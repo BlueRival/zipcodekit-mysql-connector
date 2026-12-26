@@ -13,7 +13,10 @@
 [Documentation](https://bluerival.com/oss/zipcodekit/mysql) &middot; [Change log](https://github.com/BlueRival/zipcodekit-mysql-connector/blob/main/CHANGELOG.md)
 
 With the MySQL connector for [Zipcode Kit](https://github.com/BlueRival/zipcodekit), your app can look up ZIP codes
-in the database you already use. You need MySQL 8.0.26 or newer. MariaDB doesn't work with Zipcode Kit.
+in the database you already use. You need MySQL 8.0.26 or newer.
+For MariaDB, use [@zipcodekit/mariadb](https://github.com/BlueRival/zipcodekit-mariadb-connector).
+
+If you're new to ZIP codes, read [how US ZIP codes work](https://bluerival.com/oss/zipcodekit/zip-codes).
 
 - **Locations.** You get the longitude and latitude of each ZIP code.
 - **Counties.** You get every county each ZIP code covers.
