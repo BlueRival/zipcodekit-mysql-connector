@@ -1,5 +1,9 @@
 # Change log
 
+## 0.2.4 - 2026-12-26
+
+- Changed: The description on npm writes the project's name as Zipcode Kit.
+
 ## 0.2.3 - 2026-12-26
 
 - Internal: A test no longer fails now and then.
