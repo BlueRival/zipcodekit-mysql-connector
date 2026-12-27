@@ -3,17 +3,14 @@
 import { type Connection, createConnection } from 'mysql2/promise';
 import { z } from 'zod';
 import { ConnectorError, type ConnectorErrorCode } from 'zipcodekit';
+import type { Rows } from './ledger.ts';
 
 type Value = string | number;
 
 /** A connection that runs one statement after the other. */
 export interface Database {
   /** Runs a statement, and gives its rows as the schema types them. */
-  rows<Row extends z.ZodType>(
-    row: Row,
-    sql: string,
-    values?: readonly Value[],
-  ): Promise<readonly z.output<Row>[]>;
+  readonly rows: Rows;
   run(sql: string, values?: readonly Value[]): Promise<void>;
   /** Runs the work in one transaction: all of it counts, or nothing. */
   transaction(work: () => Promise<void>): Promise<void>;
@@ -136,9 +133,8 @@ export async function openDatabase(
     return resultSchema.parse(result);
   };
   return {
-    async rows(row, sql, values) {
-      return z.array(row).parse(await query(sql, values));
-    },
+    rows: async (row, sql, values) =>
+      z.array(row).parse(await query(sql, values)),
     async run(sql, values) {
       await query(sql, values);
     },

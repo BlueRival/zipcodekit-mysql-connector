@@ -1,6 +1,7 @@
 // The names of the tables, from what the person chose.
 
-import { ConnectorError, type Destination, type Part } from 'zipcodekit';
+import type { Destination } from 'zipcodekit';
+import { ClientError, type Part } from './shared/index.ts';
 
 /** Names that are ready for a statement, unless it says otherwise. */
 export interface Names {
@@ -17,9 +18,9 @@ const quote = (name: string): string => `\`${name}\``;
 
 export function namesOf({ schema, tables: chosen = {} }: Destination): Names {
   if (schema !== undefined) {
-    throw new ConnectorError(
+    throw new ClientError(
       'not_supported',
-      'MySQL has no schemas inside a database. Leave --schema out, and choose the database with --database.',
+      'MySQL has no schemas inside a database. Leave the schema out, and choose the database instead.',
     );
   }
   const tables = {

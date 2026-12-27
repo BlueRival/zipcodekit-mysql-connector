@@ -7,7 +7,7 @@ import { beforeEach, describe, it } from 'vitest';
 import { z } from 'zod';
 import type { Batch, Connector, MultiPolygon } from 'zipcodekit';
 import { connectorTests } from 'zipcodekit/test-kit';
-import { connect } from '../../src/index.ts';
+import { connect } from '../../src/connector.ts';
 import { atQuery, nearQuery, sql, target, url, zips } from './target.ts';
 
 describe('the test kit', () => {

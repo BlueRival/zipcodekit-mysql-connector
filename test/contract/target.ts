@@ -11,7 +11,7 @@ import {
   type Queries,
   type TestTarget,
 } from 'zipcodekit/test-kit';
-import { connect } from '../../src/index.ts';
+import { connect } from '../../src/connector.ts';
 
 const METERS = 1000;
 

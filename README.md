@@ -18,6 +18,7 @@ For MariaDB, use [@zipcodekit/mariadb](https://github.com/BlueRival/zipcodekit-m
 
 If you're new to ZIP codes, read [how US ZIP codes work](https://bluerival.com/oss/zipcodekit/zip-codes).
 
+- **App client.** You can look up ZIP codes in your Node.js app without writing queries.
 - **Locations.** You get the longitude and latitude of each ZIP code.
 - **Counties.** You get every county each ZIP code covers.
 - **Boundaries.** You can load the shapes of the ZIP code areas to find which one contains a point.
@@ -33,11 +34,16 @@ npm install zipcodekit @zipcodekit/mysql
 
 Zipcode Kit needs Node.js 22 or newer.
 
-The `@zipcodekit/mysql` package comes with the `mysql2` driver. The connector has no command of its own.
-The `zipcodekit` command loads it when you use `--to mysql`.
+Install both `zipcodekit` and `@zipcodekit/mysql` on the machine that loads the data. A machine that
+only runs your app needs `@zipcodekit/mysql`. The package comes with the MySQL driver, the
+library it uses to talk to the database.
 
-The first two numbers of the connector's version must match those of `zipcodekit`. For example, use
-`@zipcodekit/mysql` `0.2.x` with `zipcodekit` `0.2.x`.
+All Zipcode Kit packages in a release share the first two version numbers, such as `0.3`. Use packages
+with matching first two numbers on the machine that loads the data. Your app can use an older database
+package if its first version number matches the package that loaded the data.
+
+Your app can also use a newer package. If the older data lacks something the client needs, you get
+an `older_layout` error. Load the data again with the newer version.
 
 ## Quick start
 
@@ -58,6 +64,62 @@ The boundaries are a 326 MB download.
 
 To see the table changes before you load the data, set `ZIPCODEKIT_URL` and run `npx zipcodekit plan --to mysql`.
 The `plan` command prints what `load` would run to make or update the tables. It changes nothing.
+
+## Look up ZIP codes in your app
+
+Starting in version 0.3, `openClient()` gives your Node.js app a client that looks up ZIP codes for you.
+The database user your app connects as only needs permission to read the ZIP code data.
+
+```ts
+import { openClient } from '@zipcodekit/mysql';
+
+const url = 'mysql://user:password@localhost:3306/mydatabase?ssl={}';
+const zips = await openClient({ url });
+
+try {
+  console.log(await zips.find('80203'));
+  const states = await zips.states('80203');
+  console.log(states.map(({ state }) => state)); // Includes 'CO'.
+} finally {
+  await zips.close();
+}
+```
+
+Open one client when your app starts. It keeps its database connections open and can answer many
+calls at once. Call `close()` when your app stops.
+
+Pass a ZIP code as a string. Pass a `place` as `{ lon, lat }`, with longitude and latitude in degrees.
+
+| Method                    | What it returns                                                                  | Part it needs |
+| ------------------------- | -------------------------------------------------------------------------------- | ------------- |
+| `find(zip)`               | The ZIP code, a point in its area and its land and water sizes in square meters. | `points`      |
+| `near(place, kilometers)` | ZIP codes whose points are within that distance, nearest first.                  | `points`      |
+| `distance(from, to)`      | The distance in kilometers between the points of two ZIP codes.                  | `points`      |
+| `states(zip)`             | States the ZIP code is in, with the most ZIP code land first.                    | `states`      |
+| `inState(state)`          | ZIP codes in a state, in ZIP code order. Pass the state's two letters.           | `states`      |
+| `counties(zip)`           | Counties the ZIP code is in, with the most ZIP code land first.                  | `counties`    |
+| `inCounty(county)`        | ZIP codes in a county, in ZIP code order. Pass the county's five digits.         | `counties`    |
+| `containing(place)`       | ZIP codes whose areas contain the place, in ZIP code order.                      | `boundaries`  |
+| `boundary(zip)`           | The ZIP code's shape in GeoJSON, a format for geographic data.                   | `boundaries`  |
+| `loaded()`                | The parts in the database and the year of each.                                  | None          |
+| `close()`                 | No value. It closes the database connections.                                    | None          |
+
+A place on the line between two ZIP code areas can be in both. If a ZIP code you ask for is missing
+from the data, `find()`, `distance()` and `boundary()` return `undefined`. Methods that return lists
+can return an empty list.
+
+The default load includes `points`, `states` and `counties`. Load `boundaries` to use `containing()` or
+`boundary()`. If a call needs a part you haven't loaded, the call fails with a `ClientError` whose
+`code` is `not_loaded`. The error message gives you the command to load that part. After the load,
+call the method again on the same client. Your app can keep running.
+
+If you chose a database name with `--database`, pass it as `database` to `openClient()`. Pass the names from
+`--tables` in a `tables` object, such as `tables: { points: 'zip_points' }`.
+
+The `postgres`, `mysql`, `mariadb`, `mongodb`, `elasticsearch` and `opensearch` packages have the same
+client and give the same answers. To change databases, change the package name in your import and
+the address you pass to `openClient()`. For a place very close to a boundary, `containing()` can
+give a different answer because databases draw the line between two corners differently.
 
 ## Tables
 
@@ -109,6 +171,9 @@ Use the same options for each update. If you choose new names, Zipcode Kit creat
 same database. It leaves the old tables alone.
 
 ## Queries
+
+For ZIP code lookups in a Node.js app, use `openClient()`. Use queries to combine ZIP code data with
+your own tables or to use it in an app written in a language other than JavaScript or TypeScript.
 
 The queries below use the default names. Run them in the database you chose, using your table names.
 For example, replace `zipcodekit_points` with `zip_points`.
