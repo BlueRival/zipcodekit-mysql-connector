@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'vitest';
 import { z } from 'zod';
-import { connect } from '../../src/connector.ts';
-import { openClient } from '../../src/index.ts';
+import { connect as connectLoader } from '../../src/connector.ts';
+import { connect } from '../../src/index.ts';
 import {
   type ClientTarget,
   clientTests,
@@ -15,11 +15,11 @@ import { EVERYTHING } from '../shared/data.ts';
 import { sql, target, url } from './target.ts';
 
 const clientTarget: ClientTarget = {
-  open: async location => await openClient({ url: url(), ...location }),
+  open: async location => await connect({ url: url(), ...location }),
   openNowhere: async () =>
-    await openClient({ url: 'mysql://user:secret@127.0.0.1:1/none' }),
+    await connect({ url: 'mysql://user:secret@127.0.0.1:1/none' }),
   async load(data, location) {
-    await loadWith(await connect(url(), location), data);
+    await loadWith(await connectLoader(url(), location), data);
   },
   reset: async () => {
     await target.reset();
@@ -52,18 +52,18 @@ describe('the client of MySQL', () => {
 
   it('needs no more than the right to read', async () => {
     await sql(`GRANT SELECT ON \`${database()}\`.* TO reader`);
-    const client = await openClient({ url: as('reader') });
+    const client = await connect({ url: as('reader') });
     assert.deepEqual(await client.inState('WY'), ['82001', '82002']);
     await client.close();
   });
 
   it('says what a user lacks who may not read', async () => {
-    await assert.rejects(openClient({ url: as('reader') }), { code: 'denied' });
-    await assert.rejects(openClient({ url: as('nobody') }), { code: 'denied' });
+    await assert.rejects(connect({ url: as('reader') }), { code: 'denied' });
+    await assert.rejects(connect({ url: as('nobody') }), { code: 'denied' });
   });
 
   it('goes on after the server ends a connection that nobody uses', async () => {
-    const client = await openClient({ url: url() });
+    const client = await connect({ url: url() });
     const ids = z
       .array(z.object({ id: z.number() }))
       .parse(
@@ -82,17 +82,17 @@ describe('the client of MySQL', () => {
   });
 
   it('gives the error of the server when it is not an expected one', async () => {
-    const client = await openClient({ url: url() });
+    const client = await connect({ url: url() });
     await sql('ALTER TABLE zipcodekit_points DROP COLUMN land_m2');
     await assert.rejects(client.find('80001'), { code: 'failed' });
     await client.close();
   });
 
   it('looks in the database that is named, and has no schemas', async () => {
-    await assert.rejects(openClient({ url: url(), database: 'not_there' }), {
+    await assert.rejects(connect({ url: url(), database: 'not_there' }), {
       code: 'denied',
     });
-    await assert.rejects(openClient({ url: url(), schema: 'mine' }), {
+    await assert.rejects(connect({ url: url(), schema: 'mine' }), {
       code: 'not_supported',
     });
   });
