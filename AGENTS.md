@@ -23,6 +23,9 @@ https://github.com/BlueRival/zipcodekit, and its rules for pull requests hold he
 - A step in `src/layout.ts` that is released never changes. A change of a table is a new step at the end.
 - A load never replaces a live table: views and foreign keys of people point at them.
 - The queries in `README.md` are run by the tests. Keep the four in their order.
+- A test of the client goes into the shared client repository, https://github.com/BlueRival/zipcodekit-client, unless no
+  other database has what it tests. What the shared tests need to know of this database is in
+  `test/contract/client-target.ts`.
 - The major and minor version are those of the core and of the shared client: `test/release/versions.test.mts`.
 - The shared client is https://github.com/BlueRival/zipcodekit-client, at the commit that `package.json` names.
   `npm run shared` copies it here. Never edit the copy: change it there, then name the new commit in every
