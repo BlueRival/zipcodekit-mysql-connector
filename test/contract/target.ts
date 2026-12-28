@@ -2,6 +2,7 @@
 // README, so what people copy from there is what is tested.
 
 import { readFileSync } from 'node:fs';
+import { setTimeout } from 'node:timers/promises';
 import { createConnection } from 'mysql2/promise';
 import { z } from 'zod';
 import { PARTS, type Tables } from 'zipcodekit';
@@ -9,7 +10,8 @@ import {
   OTHER_TABLES,
   type Place,
   type Queries,
-  type TestTarget,
+  type ReadPart,
+  type DatabaseTarget,
 } from 'zipcodekit/test-kit';
 import { connect } from '../../src/connector.ts';
 
@@ -88,7 +90,26 @@ const queriesOf = (tables: Tables): Queries => ({
     await zips(withTables(atQuery, tables), { lon, lat }),
 });
 
-export const target: TestTarget = {
+const withPassword = (password: string): string => {
+  const address = new URL(url());
+  address.password = password;
+  return address.href;
+};
+
+const OTHER = 'other-zips';
+
+const area = z.coerce.number();
+const areas = { landM2: area, waterM2: area };
+const recordSchema = z.array(z.looseObject(areas));
+const COLUMNS: Readonly<Record<ReadPart, string>> = {
+  points: 'zip, lon, lat',
+  states: 'zip, state, fips, name',
+  counties: 'zip, county, name, state',
+};
+
+const connectionSchema = z.tuple([z.object({ id: z.number() })]);
+
+export const target: DatabaseTarget = {
   connect: async destination => await connect(url(), destination),
   async reset() {
     await sql(
@@ -100,6 +121,70 @@ export const target: TestTarget = {
       "ALTER TABLE zipcodekit_points COMMENT = 'zipcodekit layout 1000'",
     );
   },
+  connectTo: async address => await connect(address),
+  nowhere: 'mysql://user:secret@127.0.0.1:1/zips',
+  wrongPassword: () => withPassword('wrong'),
+  records: async part =>
+    recordSchema
+      .parse(
+        await sql(
+          `SELECT ${COLUMNS[part]}, land_m2 AS landM2, water_m2 AS waterM2 FROM zipcodekit_${part}`,
+        ),
+      )
+      .map(record => ({ ...record })),
+  async runPlan(steps) {
+    await sql(steps.join('\n'));
+  },
+  async addForeignPoints() {
+    await sql(
+      "CREATE TABLE zipcodekit_points (zip text); INSERT INTO zipcodekit_points VALUES ('mine')",
+    );
+    return async () =>
+      (await zips("SELECT zip FROM zipcodekit_points WHERE zip = 'mine'"))
+        .length === 1;
+  },
+  elsewhere: {
+    destination: { database: OTHER, tables: { points: 'order' } },
+    url() {
+      const address = new URL(url());
+      address.pathname = `/${OTHER}`;
+      return address.href;
+    },
+    async make() {
+      await sql(
+        `DROP DATABASE IF EXISTS \`${OTHER}\`; CREATE DATABASE \`${OTHER}\``,
+      );
+    },
+    async remove() {
+      await sql(`DROP DATABASE \`${OTHER}\``);
+    },
+    zips: async () => await zips(`SELECT zip FROM \`${OTHER}\`.\`order\``),
+  },
+  refusedDestinations: [
+    { destination: { schema: 'geo' }, code: 'not_supported' },
+    { destination: { database: 'nowhere' }, code: 'denied' },
+  ],
+  async addView() {
+    await sql('CREATE VIEW mine AS SELECT zip FROM zipcodekit_points');
+    return async () => await zips('SELECT zip FROM mine ORDER BY zip');
+  },
+  async addReference(zip) {
+    await sql(
+      `CREATE TABLE shops (zip char(5), FOREIGN KEY (zip) REFERENCES zipcodekit_points (zip)); INSERT INTO shops VALUES ('${zip}')`,
+    );
+  },
+  async cutLoad() {
+    const [{ id }] = connectionSchema.parse(
+      await sql(
+        "SELECT IS_USED_LOCK(CONCAT('zipcodekit.', MD5(DATABASE()))) AS id",
+      ),
+    );
+    await sql(`KILL ${String(id)}`);
+    // Until the connector has seen that its connection is gone.
+    await setTimeout(500);
+  },
+  lock: undefined,
+  badBoundary: undefined,
   queries: queriesOf({}),
   queriesOf,
 };

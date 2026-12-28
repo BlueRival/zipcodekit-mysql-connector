@@ -10,7 +10,7 @@
 
 **Zipcode Kit loads US ZIP codes into MySQL and keeps the old data live until the new data is ready.**
 
-[Documentation](https://bluerival.com/oss/zipcodekit/mysql) &middot; [Change log](https://github.com/BlueRival/zipcodekit-mysql-connector/blob/main/CHANGELOG.md)
+[Documentation](https://bluerival.com/oss/zipcodekit/databases#mysql) &middot; [Change log](https://github.com/BlueRival/zipcodekit-mysql-connector/blob/main/CHANGELOG.md)
 
 With the MySQL connector for [Zipcode Kit](https://github.com/BlueRival/zipcodekit), your app can look up ZIP codes
 in the database you already use. You need MySQL 8.0.26 or newer.
