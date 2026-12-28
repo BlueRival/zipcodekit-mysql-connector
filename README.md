@@ -119,7 +119,9 @@ If you chose a database name with `--database`, pass it as `database` to `connec
 The `postgres`, `mysql`, `mariadb`, `mongodb`, `elasticsearch` and `opensearch` packages have the same
 client and give the same answers. To change databases, change the package name in your import and
 the address you pass to `connect()`. For a place very close to a boundary, `containing()` can
-give a different answer because databases draw the line between two corners differently.
+give a different answer because databases draw the GPS line between two corners differently. The
+difference comes from how each database calculates GPS boundaries, not from a difference in
+Zipcode Kit's code.
 
 ## Tables
 
