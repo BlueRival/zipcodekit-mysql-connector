@@ -24,6 +24,7 @@ const points = (...list: readonly string[]): Batch => ({
     lat: Math.floor(index / 200) / 10,
     landM2: 1,
     waterM2: 0,
+    tags: ['standard'],
   })),
 });
 
@@ -137,6 +138,24 @@ describe('the destination', () => {
       await connector.close();
       await sql('DROP TABLE IF EXISTS a_name_that_is_longer_than_twenty');
     }
+  });
+});
+
+describe('the tables of version 0.4', () => {
+  it('get the tags at the next load, and stay in place', async () => {
+    await sql(
+      `CREATE TABLE zipcodekit_years (part varchar(100) PRIMARY KEY, year int NOT NULL) COMMENT = 'zipcodekit layout 2';
+      INSERT INTO zipcodekit_years VALUES ('points', 2026);
+      CREATE TABLE zipcodekit_points (zip char(5) PRIMARY KEY, lon double NOT NULL, lat double NOT NULL, land_m2 bigint NOT NULL, water_m2 bigint NOT NULL, point point NOT NULL SRID 4326, SPATIAL INDEX shape (point)) COMMENT = 'zipcodekit layout 1';
+      INSERT INTO zipcodekit_points VALUES ('00000', 0, 0, 1, 0, ST_SRID(POINT(0, 0), 4326));
+      CREATE VIEW mine AS SELECT zip FROM zipcodekit_points`,
+    );
+    await load(points('00000', '00001'));
+    assert.deepEqual(await target.queries.tags('00000'), ['standard']);
+    assert.deepEqual(await zips('SELECT zip FROM mine ORDER BY zip'), [
+      '00000',
+      '00001',
+    ]);
   });
 });
 
