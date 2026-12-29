@@ -1,5 +1,9 @@
 # Change log
 
+## 0.5.1 - 2026-12-29
+
+- The README's client example states its results, and a test checks them. Corrected what the README says about counties, ZIP codes without an area, tags and older data.
+
 ## 0.5.0 - 2026-12-29
 
 - Added: The points store the `tags` of each ZIP code, and `find()` and `near()` return them.
