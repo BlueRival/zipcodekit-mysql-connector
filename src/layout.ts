@@ -25,6 +25,7 @@ export function stepsOf({
   return {
     points: [
       `CREATE TABLE ${live('points')} (zip char(5) PRIMARY KEY, lon double NOT NULL, lat double NOT NULL, ${AREAS}, point point NOT NULL SRID 4326, SPATIAL INDEX shape (point)) ${made('points', 1)}`,
+      `ALTER TABLE ${live('points')} ADD COLUMN tags json NOT NULL DEFAULT (JSON_ARRAY()), ${made('points', 2)}`,
     ],
     states: [
       `CREATE TABLE ${live('states')} (zip char(5) NOT NULL, state char(2) NOT NULL, fips char(2) NOT NULL, name varchar(100) NOT NULL, ${AREAS}, PRIMARY KEY (zip, state), INDEX state (state, zip)) ${made('states', 1)}`,
@@ -66,10 +67,10 @@ const AREA_COLUMNS = ['land_m2', 'water_m2'];
 export const SHAPES: Readonly<Record<Part, Shape>> = {
   points: {
     key: ['zip'],
-    columns: ['zip', 'lon', 'lat', ...AREA_COLUMNS, 'point'],
-    record: `zip char(5) PATH '$.zip', lon double PATH '$.lon', lat double PATH '$.lat', ${AREA_FIELDS}`,
+    columns: ['zip', 'lon', 'lat', ...AREA_COLUMNS, 'tags', 'point'],
+    record: `zip char(5) PATH '$.zip', lon double PATH '$.lon', lat double PATH '$.lat', ${AREA_FIELDS}, tags json PATH '$.tags'`,
     values:
-      'r.zip, r.lon, r.lat, r.land_m2, r.water_m2, ST_SRID(POINT(r.lon, r.lat), 4326)',
+      'r.zip, r.lon, r.lat, r.land_m2, r.water_m2, r.tags, ST_SRID(POINT(r.lon, r.lat), 4326)',
     spatial: true,
   },
   states: {
